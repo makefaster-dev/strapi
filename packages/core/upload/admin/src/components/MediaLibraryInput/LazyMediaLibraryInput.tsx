@@ -1,7 +1,7 @@
 import * as React from 'react';
 
-import type { MediaLibraryInputProps } from './MediaLibraryInput';
 import type { CarouselAssetsProps } from './Carousel/CarouselAssets';
+import type { MediaLibraryInputProps } from './MediaLibraryInput';
 
 /**
  * The media field input pulls in the asset carousel, dialogs and their media

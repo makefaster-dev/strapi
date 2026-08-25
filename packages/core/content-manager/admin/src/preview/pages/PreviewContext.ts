@@ -1,9 +1,11 @@
+/* eslint-disable check-file/filename-naming-convention */
+import type * as React from 'react';
+
 import { createContext, type FieldContentSourceMap } from '@strapi/admin/strapi-admin';
 
 import type { UseDocument } from '../../hooks/useDocument';
 import type { EditLayout } from '../../hooks/useDocumentLayout';
 import type { Schema } from '@strapi/types';
-import type * as React from 'react';
 
 /**
  * The preview context lives in its own module (rather than in the preview

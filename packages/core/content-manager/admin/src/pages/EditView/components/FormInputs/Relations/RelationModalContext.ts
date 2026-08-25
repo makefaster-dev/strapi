@@ -1,10 +1,12 @@
+/* eslint-disable check-file/filename-naming-convention */
+import type * as React from 'react';
+
 import { createContext } from '@strapi/admin/strapi-admin';
 
+import type { RelationOpenMode } from '../../../../../../../shared/contracts/content-types';
 import type { UseDocument } from '../../../../../hooks/useDocument';
 import type { DocumentMeta } from '../../../../../hooks/useDocumentContext';
 import type { AnyData } from '../../../utils/data';
-import type { RelationOpenMode } from '../../../../../../../shared/contracts/content-types';
-import type * as React from 'react';
 
 /**
  * The relation modal context lives in its own module (rather than in the modal

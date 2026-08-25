@@ -22,7 +22,7 @@ import {
 
 import type { StrapiApp } from '../../StrapiApp';
 
-type RouteLazyFunction = Extract<RouteObject['lazy'], (...args: never[]) => unknown>;
+type RouteLazyFunction = Extract<RouteObject['lazy'], (..._args: never[]) => unknown>;
 
 /**
  * Downloading a route module a signed-out visitor cannot render only delays

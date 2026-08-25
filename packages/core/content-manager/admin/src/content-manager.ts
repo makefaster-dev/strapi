@@ -3,6 +3,7 @@
 import { INJECTION_ZONES } from './components/InjectionZone';
 import { PLUGIN_ID } from './constants/plugin';
 
+import type { Document } from './hooks/useDocument';
 import type {
   DocumentActionPosition,
   DocumentActionDescription,
@@ -10,9 +11,8 @@ import type {
 import type { RichTextBlocksStore } from './pages/EditView/components/FormInputs/BlocksInput/BlocksEditor';
 import type { HeaderActionDescription } from './pages/EditView/components/Header';
 import type { PanelDescription } from './pages/EditView/components/Panels';
-import type { BulkActionDescription } from './pages/ListView/components/BulkActions/Actions';
-import type { Document } from './hooks/useDocument';
 import type { DocumentMetadata } from '../../shared/contracts/collection-types';
+import type { BulkActionDescription } from './pages/ListView/components/BulkActions/Actions';
 import type { DescriptionComponent, PluginConfig } from '@strapi/admin/strapi-admin';
 
 /* -------------------------------------------------------------------------------------------------
