@@ -30,7 +30,15 @@ import { DynamicZone, useDynamicZone } from './FormInputs/DynamicZone/Field';
 import { NotAllowedInput } from './FormInputs/NotAllowed';
 import { RelationsInput } from './FormInputs/Relations/Relations';
 import { UIDInput } from './FormInputs/UID';
-import { Wysiwyg } from './FormInputs/Wysiwyg/Field';
+
+/**
+ * The Wysiwyg field pulls in the markdown editor and its syntax-highlighting
+ * dependencies, which are heavy. Loading it lazily keeps them out of the admin
+ * entry bundle so they are only fetched when a richtext field actually renders.
+ */
+const Wysiwyg = React.lazy(() =>
+  import('./FormInputs/Wysiwyg/Field').then((mod) => ({ default: mod.Wysiwyg }))
+);
 
 import type { EditFieldLayout } from '../../../hooks/useDocumentLayout';
 import type { Schema } from '@strapi/types';
@@ -232,13 +240,15 @@ const BaseInputRenderer = ({
       );
     case 'richtext':
       return (
-        <Wysiwyg
-          key={`input-${props.name}-${localeKey}`}
-          {...props}
-          hint={hint}
-          type={props.type}
-          disabled={fieldIsDisabled}
-        />
+        <React.Suspense fallback={null}>
+          <Wysiwyg
+            key={`input-${props.name}-${localeKey}`}
+            {...props}
+            hint={hint}
+            type={props.type}
+            disabled={fieldIsDisabled}
+          />
+        </React.Suspense>
       );
     case 'uid':
       // These props are not needed for the generic form input renderer.

@@ -1,3 +1,6 @@
+// NOTE: load the prism core before the language plugins below so they can attach to global Prism.
+import 'prismjs';
+
 import * as React from 'react';
 
 import { Box, SingleSelect, SingleSelectOption } from '@strapi/design-system';

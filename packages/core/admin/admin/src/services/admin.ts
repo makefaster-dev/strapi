@@ -8,6 +8,7 @@ import {
   type GetLicenseLimitInformation,
   GetGuidedTourMeta,
 } from '../../../shared/contracts/admin';
+import { consumeBootData } from '../utils/bootData';
 import { prefixFileUrlWithBackendUrl } from '../utils/urls';
 
 import { adminApi } from './api';
@@ -27,12 +28,25 @@ const admin = adminApi
   .injectEndpoints({
     endpoints: (builder) => ({
       init: builder.query<Init.Response['data'], void>({
-        query: () => ({
-          url: '/admin/init',
-          method: 'GET',
-        }),
-        transformResponse(res: Init.Response) {
-          return res.data;
+        queryFn: async (_arg, _api, _extraOptions, baseQuery) => {
+          // Served inlined in the HTML shell so first render does not wait on
+          // this round trip; consumed once so refetches hit the network.
+          const inlined = consumeBootData<Init.Response['data']>('init');
+
+          if (inlined) {
+            return { data: inlined };
+          }
+
+          const result = await baseQuery({
+            url: '/admin/init',
+            method: 'GET',
+          });
+
+          if (result.error) {
+            return { error: result.error };
+          }
+
+          return { data: (result.data as Init.Response).data };
         },
         providesTags: ['ProjectSettings'],
       }),

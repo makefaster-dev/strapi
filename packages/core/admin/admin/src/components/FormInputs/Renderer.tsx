@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { lazy, memo, Suspense } from 'react';
 
 import { TextInput, Field } from '@strapi/design-system';
 
@@ -11,12 +11,18 @@ import { DateInput } from './Date';
 import { DateTimeInput } from './DateTime';
 import { EmailInput } from './Email';
 import { EnumerationInput } from './Enumeration';
-import { JsonInput } from './Json';
 import { NumberInput } from './Number';
 import { PasswordInput } from './Password';
 import { StringInput } from './String';
 import { TextareaInput } from './Textarea';
 import { TimeInput } from './Time';
+
+/**
+ * The JSON input pulls in a full code editor, which is heavy. Loading it
+ * lazily keeps the editor out of the admin entry bundle so it is only fetched
+ * when a JSON field actually renders.
+ */
+const JsonInput = lazy(() => import('./Json').then((mod) => ({ default: mod.JsonInput })));
 
 import type { InputProps } from '../Form';
 
@@ -49,7 +55,11 @@ const InputRenderer = memo((props: InputProps) => {
     case 'integer':
       return <NumberInput {...props} />;
     case 'json':
-      return <JsonInput {...props} />;
+      return (
+        <Suspense fallback={null}>
+          <JsonInput {...props} />
+        </Suspense>
+      );
     case 'email':
       return <EmailInput {...props} />;
     case 'enumeration':

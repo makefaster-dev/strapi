@@ -2,26 +2,17 @@
 
 import { INJECTION_ZONES } from './components/InjectionZone';
 import { PLUGIN_ID } from './constants/plugin';
-import {
-  DEFAULT_ACTIONS,
-  type DocumentActionPosition,
-  type DocumentActionDescription,
-} from './pages/EditView/components/DocumentActions';
-import { RichTextBlocksStore } from './pages/EditView/components/FormInputs/BlocksInput/BlocksEditor';
-import { defaultBlocksStore } from './pages/EditView/components/FormInputs/BlocksInput/DefaultBlocksStore';
-import {
-  DEFAULT_HEADER_ACTIONS,
-  type HeaderActionDescription,
-} from './pages/EditView/components/Header';
-import { ActionsPanel, type PanelDescription } from './pages/EditView/components/Panels';
-import {
-  DEFAULT_BULK_ACTIONS,
-  type BulkActionDescription,
-} from './pages/ListView/components/BulkActions/Actions';
-import { DEFAULT_TABLE_ROW_ACTIONS } from './pages/ListView/components/TableActions';
 
 import type { Document } from './hooks/useDocument';
+import type {
+  DocumentActionPosition,
+  DocumentActionDescription,
+} from './pages/EditView/components/DocumentActions';
+import type { RichTextBlocksStore } from './pages/EditView/components/FormInputs/BlocksInput/BlocksEditor';
+import type { HeaderActionDescription } from './pages/EditView/components/Header';
+import type { PanelDescription } from './pages/EditView/components/Panels';
 import type { DocumentMetadata } from '../../shared/contracts/collection-types';
+import type { BulkActionDescription } from './pages/ListView/components/BulkActions/Actions';
 import type { DescriptionComponent, PluginConfig } from '@strapi/admin/strapi-admin';
 
 /* -------------------------------------------------------------------------------------------------
@@ -118,6 +109,13 @@ interface BulkActionComponent
  * ContentManager plugin
  * -----------------------------------------------------------------------------------------------*/
 
+interface ContentManagerPluginDefaults {
+  richTextBlocksStore: RichTextBlocksStore;
+  bulkActions: BulkActionComponent[];
+  documentActions: DocumentActionComponent[];
+  editViewSidePanels: PanelComponent[];
+}
+
 class ContentManagerPlugin {
   /**
    * The following properties are the stored ones provided by any plugins registering with
@@ -125,57 +123,103 @@ class ContentManagerPlugin {
    * application, so instead we collate them and run them later with the complete list incl.
    * ones already registered & the context of the view.
    */
-  richTextBlocksStore: RichTextBlocksStore = { ...defaultBlocksStore };
-  bulkActions: BulkActionComponent[] = [...DEFAULT_BULK_ACTIONS];
-  documentActions: DocumentActionComponent[] = [
-    ...DEFAULT_ACTIONS,
-    ...DEFAULT_TABLE_ROW_ACTIONS,
-    ...DEFAULT_HEADER_ACTIONS,
-  ];
-  editViewSidePanels: PanelComponent[] = [ActionsPanel];
+  richTextBlocksStore: RichTextBlocksStore = {} as RichTextBlocksStore;
+  bulkActions: BulkActionComponent[] = [];
+  documentActions: DocumentActionComponent[] = [];
+  editViewSidePanels: PanelComponent[] = [];
   headerActions: HeaderActionComponent[] = [];
 
+  /**
+   * The default actions, panels and blocks live inside the (lazily routed) page
+   * trees, so importing them here would drag every edit & list view dependency
+   * into the admin entry bundle. Instead the defaults are installed when the
+   * content-manager layout chunk loads, and registrations made by other plugins
+   * before that are queued and replayed (in order) on top of the defaults —
+   * exactly as if the defaults had been there from the start.
+   */
+  private defaultsInitialized = false;
+
+  private pendingRegistrations: Array<() => void> = [];
+
   constructor() {}
+
+  /**
+   * @internal Called when the content-manager layout chunk loads.
+   */
+  initializeDefaults(defaults: ContentManagerPluginDefaults) {
+    if (this.defaultsInitialized) {
+      return;
+    }
+
+    this.richTextBlocksStore = { ...defaults.richTextBlocksStore };
+    this.bulkActions = [...defaults.bulkActions];
+    this.documentActions = [...defaults.documentActions];
+    this.editViewSidePanels = [...defaults.editViewSidePanels];
+    this.defaultsInitialized = true;
+
+    const pendingRegistrations = this.pendingRegistrations;
+    this.pendingRegistrations = [];
+    pendingRegistrations.forEach((register) => register());
+  }
+
+  private registerOrQueue(register: () => void) {
+    if (this.defaultsInitialized) {
+      register();
+    } else {
+      this.pendingRegistrations.push(register);
+    }
+  }
 
   addRichTextBlocks(blocks: RichTextBlocksStore): void;
   addRichTextBlocks(blocks: DescriptionObjReducer<RichTextBlocksStore>): void;
   addRichTextBlocks(blocks: RichTextBlocksStore | DescriptionObjReducer<RichTextBlocksStore>) {
-    if (typeof blocks === 'function') {
-      const result = blocks(this.richTextBlocksStore);
-      if (typeof result !== 'object' || result === null) {
-        throw new Error(
-          `Expected the \`blocks\` passed to \`addRichTextBlocks\` to be an object or a function, but received ${getPrintableType(result)}`
-        );
-      }
-      this.richTextBlocksStore = result;
-    } else if (typeof blocks === 'object') {
-      this.richTextBlocksStore = { ...this.richTextBlocksStore, ...blocks };
-    } else {
+    if (typeof blocks !== 'function' && (typeof blocks !== 'object' || blocks === null)) {
       throw new Error(
         `Expected the \`blocks\` passed to \`addRichTextBlocks\` to be an object or a function, but received ${getPrintableType(
           blocks
         )}`
       );
     }
+
+    this.registerOrQueue(() => {
+      if (typeof blocks === 'function') {
+        const result = blocks(this.richTextBlocksStore);
+        if (typeof result !== 'object' || result === null) {
+          throw new Error(
+            `Expected the \`blocks\` passed to \`addRichTextBlocks\` to be an object or a function, but received ${getPrintableType(result)}`
+          );
+        }
+        this.richTextBlocksStore = result;
+      } else {
+        this.richTextBlocksStore = { ...this.richTextBlocksStore, ...blocks };
+      }
+    });
   }
 
   addEditViewSidePanel(panels: DescriptionReducer<PanelComponent>): void;
   addEditViewSidePanel(panels: PanelComponent[]): void;
   addEditViewSidePanel(panels: DescriptionReducer<PanelComponent> | PanelComponent[]) {
-    if (Array.isArray(panels)) {
-      validateDescriptionItems(panels, 'addEditViewSidePanel', 'panels');
-      this.editViewSidePanels = [...this.editViewSidePanels, ...panels];
-    } else if (typeof panels === 'function') {
-      const result = panels(this.editViewSidePanels);
-      validateDescriptionItems(result, 'addEditViewSidePanel', 'panels');
-      this.editViewSidePanels = result;
-    } else {
+    if (!Array.isArray(panels) && typeof panels !== 'function') {
       throw new Error(
         `Expected the \`panels\` passed to \`addEditViewSidePanel\` to be an array or a function, but received ${getPrintableType(
           panels
         )}`
       );
     }
+
+    if (Array.isArray(panels)) {
+      validateDescriptionItems(panels, 'addEditViewSidePanel', 'panels');
+    }
+
+    this.registerOrQueue(() => {
+      if (Array.isArray(panels)) {
+        this.editViewSidePanels = [...this.editViewSidePanels, ...panels];
+      } else {
+        const result = panels(this.editViewSidePanels);
+        validateDescriptionItems(result, 'addEditViewSidePanel', 'panels');
+        this.editViewSidePanels = result;
+      }
+    });
   }
 
   addDocumentAction(actions: DescriptionReducer<DocumentActionComponent>): void;
@@ -183,20 +227,27 @@ class ContentManagerPlugin {
   addDocumentAction(
     actions: DescriptionReducer<DocumentActionComponent> | DocumentActionComponent[]
   ) {
-    if (Array.isArray(actions)) {
-      validateDescriptionItems(actions, 'addDocumentAction', 'actions');
-      this.documentActions = [...this.documentActions, ...actions];
-    } else if (typeof actions === 'function') {
-      const result = actions(this.documentActions);
-      validateDescriptionItems(result, 'addDocumentAction', 'actions');
-      this.documentActions = result;
-    } else {
+    if (!Array.isArray(actions) && typeof actions !== 'function') {
       throw new Error(
         `Expected the \`actions\` passed to \`addDocumentAction\` to be an array or a function, but received ${getPrintableType(
           actions
         )}`
       );
     }
+
+    if (Array.isArray(actions)) {
+      validateDescriptionItems(actions, 'addDocumentAction', 'actions');
+    }
+
+    this.registerOrQueue(() => {
+      if (Array.isArray(actions)) {
+        this.documentActions = [...this.documentActions, ...actions];
+      } else {
+        const result = actions(this.documentActions);
+        validateDescriptionItems(result, 'addDocumentAction', 'actions');
+        this.documentActions = result;
+      }
+    });
   }
 
   addDocumentHeaderAction(actions: DescriptionReducer<HeaderActionComponent>): void;
@@ -204,39 +255,53 @@ class ContentManagerPlugin {
   addDocumentHeaderAction(
     actions: DescriptionReducer<HeaderActionComponent> | HeaderActionComponent[]
   ) {
-    if (Array.isArray(actions)) {
-      validateDescriptionItems(actions, 'addDocumentHeaderAction', 'actions');
-      this.headerActions = [...this.headerActions, ...actions];
-    } else if (typeof actions === 'function') {
-      const result = actions(this.headerActions);
-      validateDescriptionItems(result, 'addDocumentHeaderAction', 'actions');
-      this.headerActions = result;
-    } else {
+    if (!Array.isArray(actions) && typeof actions !== 'function') {
       throw new Error(
         `Expected the \`actions\` passed to \`addDocumentHeaderAction\` to be an array or a function, but received ${getPrintableType(
           actions
         )}`
       );
     }
+
+    if (Array.isArray(actions)) {
+      validateDescriptionItems(actions, 'addDocumentHeaderAction', 'actions');
+    }
+
+    this.registerOrQueue(() => {
+      if (Array.isArray(actions)) {
+        this.headerActions = [...this.headerActions, ...actions];
+      } else {
+        const result = actions(this.headerActions);
+        validateDescriptionItems(result, 'addDocumentHeaderAction', 'actions');
+        this.headerActions = result;
+      }
+    });
   }
 
   addBulkAction(actions: DescriptionReducer<BulkActionComponent>): void;
   addBulkAction(actions: BulkActionComponent[]): void;
   addBulkAction(actions: DescriptionReducer<BulkActionComponent> | BulkActionComponent[]) {
-    if (Array.isArray(actions)) {
-      validateDescriptionItems(actions, 'addBulkAction', 'actions');
-      this.bulkActions = [...this.bulkActions, ...actions];
-    } else if (typeof actions === 'function') {
-      const result = actions(this.bulkActions);
-      validateDescriptionItems(result, 'addBulkAction', 'actions');
-      this.bulkActions = result;
-    } else {
+    if (!Array.isArray(actions) && typeof actions !== 'function') {
       throw new Error(
         `Expected the \`actions\` passed to \`addBulkAction\` to be an array or a function, but received ${getPrintableType(
           actions
         )}`
       );
     }
+
+    if (Array.isArray(actions)) {
+      validateDescriptionItems(actions, 'addBulkAction', 'actions');
+    }
+
+    this.registerOrQueue(() => {
+      if (Array.isArray(actions)) {
+        this.bulkActions = [...this.bulkActions, ...actions];
+      } else {
+        const result = actions(this.bulkActions);
+        validateDescriptionItems(result, 'addBulkAction', 'actions');
+        this.bulkActions = result;
+      }
+    });
   }
 
   get config() {

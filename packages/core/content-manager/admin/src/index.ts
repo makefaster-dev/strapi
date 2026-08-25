@@ -1,6 +1,3 @@
-// NOTE: preload before content-manager so Blocks code-editor prism language plugins see global Prism.
-import 'prismjs';
-
 import { CheckCircle, Feather, Pencil, PuzzlePiece } from '@strapi/icons';
 
 import { PLUGIN_ID } from './constants/plugin';
@@ -36,7 +33,12 @@ export default {
     app.router.addRoute({
       path: 'content-manager/*',
       lazy: async () => {
-        const { Layout } = await import('./layout');
+        const [{ Layout }, { getContentManagerDefaults }] = await Promise.all([
+          import('./layout'),
+          import('./defaults'),
+        ]);
+
+        cm.initializeDefaults(getContentManagerDefaults());
 
         return {
           Component: Layout,
