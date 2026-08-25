@@ -11,7 +11,7 @@ import { isDesignSystemLinked } from '../core/linked-packages';
 import { loadStrapiMonorepo } from '../core/monorepo';
 import { getMonorepoAliases } from '../core/aliases';
 import type { BuildContext } from '../create-build-context';
-import { buildFilesPlugin } from './plugins';
+import { buildFilesPlugin, precompressAssetsPlugin } from './plugins';
 
 const resolveBaseConfig = async (ctx: BuildContext): Promise<InlineConfig> => {
   const { default: browserslistToEsbuild } = await import('browserslist-to-esbuild');
@@ -184,6 +184,7 @@ const resolveProductionConfig = async (ctx: BuildContext): Promise<InlineConfig>
         },
       },
     },
+    plugins: [...(baseConfig.plugins ?? []), precompressAssetsPlugin(ctx)],
   };
 };
 
