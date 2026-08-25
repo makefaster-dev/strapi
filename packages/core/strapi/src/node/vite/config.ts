@@ -162,6 +162,25 @@ const resolveBaseConfig = async (ctx: BuildContext): Promise<InlineConfig> => {
   };
 };
 
+const TRANSLATION_MODULE_RE = /\/translations\/([A-Za-z-]+)\.json(?:\.mjs|\.js)?($|\?)/;
+
+/**
+ * Every plugin ships one translation file per locale and loads it with a
+ * dynamic import, so a default build emits dozens of tiny chunks that are all
+ * requested while the admin boots. Grouping them per locale collapses those
+ * requests into one chunk per language without loading any locale the user
+ * did not ask for.
+ */
+const groupTranslationChunks = (id: string): string | undefined => {
+  const match = id.match(TRANSLATION_MODULE_RE);
+
+  if (match) {
+    return `translations-${match[1]}`;
+  }
+
+  return undefined;
+};
+
 const resolveProductionConfig = async (ctx: BuildContext): Promise<InlineConfig> => {
   const {
     options: { minify, sourcemaps },
@@ -181,6 +200,9 @@ const resolveProductionConfig = async (ctx: BuildContext): Promise<InlineConfig>
       rollupOptions: {
         input: {
           strapi: ctx.entry,
+        },
+        output: {
+          manualChunks: groupTranslationChunks,
         },
       },
     },
