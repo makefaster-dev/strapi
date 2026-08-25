@@ -14,12 +14,43 @@ const applyAdminShellCacheHeaders = (setHeader: (name: string, value: string) =>
   setHeader('Surrogate-Control', ADMIN_SHELL_SURROGATE_CONTROL);
 };
 
+/**
+ * The client needs these public payloads before it can render anything, but it
+ * can only request them once the entry bundle has downloaded and executed.
+ * Inlining them into the HTML shell removes those blocking round trips. The
+ * responses are computed per request (the shell is served with no-cache), so
+ * the data is as fresh as the endpoints themselves.
+ */
+const getBootData = async (strapi: Core.Strapi): Promise<string> => {
+  try {
+    const adminController = strapi.controller('admin::admin' as never) as unknown as {
+      init: () => Promise<{ data: unknown }>;
+      getProjectType: () => Promise<{ data: unknown }> | { data: unknown };
+    };
+
+    const [init, projectType] = await Promise.all([
+      adminController.init(),
+      adminController.getProjectType(),
+    ]);
+
+    const bootData = { init: init.data, projectType: projectType.data };
+
+    // `<` is escaped so user-influenced values (e.g. logo URLs) cannot close the script tag.
+    return `<script>window.__STRAPI_BOOT_DATA__ = ${JSON.stringify(bootData).replace(/</g, '\\u003c')};</script>`;
+  } catch {
+    // The client falls back to fetching the endpoints itself.
+    return '';
+  }
+};
+
 const registerAdminPanelRoute = ({ strapi }: { strapi: Core.Strapi }) => {
   let buildDir = resolve(strapi.dirs.dist.root, 'build');
 
   if (!fse.pathExistsSync(buildDir)) {
     buildDir = resolve(__dirname, '../../build');
   }
+
+  let indexTemplate: string | undefined;
 
   const serveAdminMiddleware = async (ctx: Context, next: Next) => {
     await next();
@@ -32,11 +63,19 @@ const registerAdminPanelRoute = ({ strapi }: { strapi: Core.Strapi }) => {
       return;
     }
 
+    if (indexTemplate === undefined) {
+      indexTemplate = await fse.readFile(join(buildDir, 'index.html'), 'utf8');
+    }
+
+    const bootDataScript = await getBootData(strapi);
+
     applyAdminShellCacheHeaders((name, value) => {
       ctx.set(name, value);
     });
     ctx.type = 'html';
-    ctx.body = fse.createReadStream(join(buildDir, 'index.html'));
+    ctx.body = bootDataScript
+      ? indexTemplate.replace('</head>', `${bootDataScript}</head>`)
+      : indexTemplate;
   };
 
   strapi.server.routes([

@@ -2,6 +2,7 @@
 import { createRoot } from 'react-dom/client';
 
 import { StrapiApp, StrapiAppConstructorArgs } from './StrapiApp';
+import { consumeBootData } from './utils/bootData';
 import { getFetchClient } from './utils/getFetchClient';
 import { getProjectType } from './utils/getProjectType';
 import { createAbsoluteUrl } from './utils/urls';
@@ -86,11 +87,9 @@ const renderAdmin = async (
   }
 
   try {
-    const {
-      data: {
-        data: { isEE, isTrial, features, flags, ai, planPriceId },
-      },
-    } = await get<{ data: ProjectType }>('/admin/project-type');
+    const { isEE, isTrial, features, flags, ai, planPriceId } =
+      consumeBootData<ProjectType>('projectType') ??
+      (await get<{ data: ProjectType }>('/admin/project-type')).data.data;
 
     window.strapi.isEE = isEE;
     window.strapi.isTrialLicense = isTrial;
