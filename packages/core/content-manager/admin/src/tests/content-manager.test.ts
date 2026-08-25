@@ -2,6 +2,7 @@
 import { JSX } from 'react';
 
 import { ContentManagerPlugin, DocumentActionComponent, PanelComponent } from '../content-manager';
+import { getContentManagerDefaults } from '../defaults';
 
 jest.mock('../pages/EditView/components/Panels', () => ({
   ActionsPanel: () => ({
@@ -9,6 +10,10 @@ jest.mock('../pages/EditView/components/Panels', () => ({
     content: null,
     type: 'actions',
   }),
+}));
+
+jest.mock('../pages/EditView/components/FormInputs/BlocksInput/DefaultBlocksStore', () => ({
+  defaultBlocksStore: {},
 }));
 
 jest.mock('../pages/EditView/components/DocumentActions', () => ({
@@ -31,10 +36,39 @@ jest.mock('../pages/ListView/components/BulkActions/Actions', () => ({
   DEFAULT_BULK_ACTIONS: [],
 }));
 
+/**
+ * At runtime the defaults are installed when the content-manager layout chunk
+ * loads (see `ContentManagerPlugin.initializeDefaults`), so the tests mirror
+ * that by initializing the plugin before exercising the registration APIs.
+ */
+const createInitializedPlugin = () => {
+  const plugin = new ContentManagerPlugin();
+  plugin.initializeDefaults(getContentManagerDefaults());
+  return plugin;
+};
+
 describe('content-manager', () => {
+  describe('initializeDefaults', () => {
+    it('queues registrations made before the defaults are installed and replays them on initialization', () => {
+      const plugin = new ContentManagerPlugin();
+
+      const action: DocumentActionComponent = () => ({
+        label: 'Queued action',
+        onClick: () => {},
+      });
+
+      plugin.addDocumentAction((prev) => [...prev, action]);
+
+      expect(plugin.documentActions).toHaveLength(0);
+
+      plugin.initializeDefaults(getContentManagerDefaults());
+
+      expect(plugin.documentActions).toHaveLength(1);
+    });
+  });
   describe('config', () => {
     it("should export the a config shape to pretend it's a plugin", () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(plugin.config).toEqual({
         apis: {
@@ -74,7 +108,7 @@ describe('content-manager', () => {
      * because they're public facing. You can of course add new ones.
      */
     it('should export only these APIs', () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(Object.keys(plugin.config.apis ?? {})).toEqual([
         'addBulkAction',
@@ -93,7 +127,7 @@ describe('content-manager', () => {
 
   describe('addEditViewSidePanel', () => {
     it('should let users add a panel description as an array', () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(plugin.editViewSidePanels).toHaveLength(1);
 
@@ -113,7 +147,7 @@ describe('content-manager', () => {
     });
 
     it('should let you mutate the existing array of panels with a reducer function', () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(plugin.editViewSidePanels).toHaveLength(1);
 
@@ -136,7 +170,7 @@ describe('content-manager', () => {
     });
 
     it("should throw an error if you've not passed a function or an array", () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       // @ts-expect-error – testing it fails.
       expect(() => plugin.addEditViewSidePanel('I will break')).toThrowError(
@@ -145,7 +179,7 @@ describe('content-manager', () => {
     });
 
     it("should throw a clear error if an item in the array isn't a function", () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(() =>
         // @ts-expect-error – testing it fails.
@@ -158,7 +192,7 @@ describe('content-manager', () => {
 
   describe('addDocumentAction', () => {
     it('should let users add a document action as an array', () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(plugin.documentActions).toHaveLength(0);
 
@@ -179,7 +213,7 @@ describe('content-manager', () => {
     });
 
     it('should let you mutate the existing array of panels with a reducer function', () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(plugin.documentActions).toHaveLength(0);
 
@@ -206,7 +240,7 @@ describe('content-manager', () => {
     });
 
     it("should throw an error if you've not passed a function or an array", () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       // @ts-expect-error – testing it fails.
       expect(() => plugin.addDocumentAction('I will break')).toThrowError(
@@ -215,7 +249,7 @@ describe('content-manager', () => {
     });
 
     it("should throw a clear error if an item in the array isn't a function", () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(() =>
         // @ts-expect-error – testing it fails.
@@ -228,7 +262,7 @@ describe('content-manager', () => {
 
   describe('addDocumentHeaderAction', () => {
     it('should let users add a document action as an array', () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(plugin.headerActions).toHaveLength(0);
 
@@ -244,7 +278,7 @@ describe('content-manager', () => {
     });
 
     it("should throw an error if you've not passed a function or an array", () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(() =>
         // @ts-expect-error – testing it fails.
@@ -255,7 +289,7 @@ describe('content-manager', () => {
     });
 
     it("should throw a clear error if an item in the array isn't a function", () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(() =>
         // @ts-expect-error – testing it fails.
@@ -268,7 +302,7 @@ describe('content-manager', () => {
 
   describe('addBulkAction', () => {
     it('should let users add a bulk action as an array', () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(plugin.bulkActions).toHaveLength(0);
 
@@ -283,7 +317,7 @@ describe('content-manager', () => {
     });
 
     it("should throw an error if you've not passed a function or an array", () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(() =>
         // @ts-expect-error – testing it fails.
@@ -294,7 +328,7 @@ describe('content-manager', () => {
     });
 
     it("should throw a clear error if an item in the array isn't a function", () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(() =>
         // @ts-expect-error – testing it fails.
@@ -307,7 +341,7 @@ describe('content-manager', () => {
 
   describe('addRichTextBlocks', () => {
     it('should let users add a new block with objects keys', () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       plugin.addRichTextBlocks({
         customBlock: {
@@ -322,7 +356,7 @@ describe('content-manager', () => {
     });
 
     it('should let users add a new block with a function', () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       plugin.addRichTextBlocks((prev) => ({
         ...prev,
@@ -338,7 +372,7 @@ describe('content-manager', () => {
     });
 
     it('should let users remove a block with a function', () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       plugin.addRichTextBlocks({
         customBlock: {
@@ -360,7 +394,7 @@ describe('content-manager', () => {
     });
 
     it('should let users change an existing block', () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       plugin.addRichTextBlocks({
         customBlock: {
@@ -389,7 +423,7 @@ describe('content-manager', () => {
     });
 
     it('should throw an error if you pass an invalid object', () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(() =>
         // @ts-expect-error – testing it fails.
@@ -400,7 +434,7 @@ describe('content-manager', () => {
     });
 
     it('should throw an error if you pass an invalid function', () => {
-      const plugin = new ContentManagerPlugin();
+      const plugin = createInitializedPlugin();
 
       expect(() =>
         // @ts-expect-error – testing it fails.

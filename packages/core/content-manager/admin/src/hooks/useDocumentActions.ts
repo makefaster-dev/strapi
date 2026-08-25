@@ -11,8 +11,8 @@ import { useGetAiFeatureConfigQuery, useAIAvailability } from '@strapi/admin/str
 import { useIntl, type MessageDescriptor } from 'react-intl';
 import { useNavigate } from 'react-router-dom';
 
-import { useRelationModal } from '../pages/EditView/components/FormInputs/Relations/RelationModal';
-import { usePreviewContext } from '../preview/pages/Preview';
+import { useRelationModal } from '../pages/EditView/components/FormInputs/Relations/RelationModalContext';
+import { usePreviewContext } from '../preview/pages/PreviewContext';
 import {
   useAutoCloneDocumentMutation,
   useCloneDocumentMutation,

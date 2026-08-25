@@ -6,7 +6,6 @@ import {
   Form as FormContext,
   useRBAC,
   useStrapiApp,
-  createContext,
   useForm,
   useQueryParams,
 } from '@strapi/admin/strapi-admin';
@@ -30,7 +29,7 @@ import { COLLECTION_TYPES, SINGLE_TYPES } from '../../../../../constants/collect
 import { PERMISSIONS } from '../../../../../constants/plugin';
 import { buildValidParams } from '../../../../../exports';
 import { DocumentRBAC } from '../../../../../features/DocumentRBAC';
-import { useDoc, useDocument, type UseDocument } from '../../../../../hooks/useDocument';
+import { useDoc, useDocument } from '../../../../../hooks/useDocument';
 import { type DocumentMeta } from '../../../../../hooks/useDocumentContext';
 import { useDocumentLayout } from '../../../../../hooks/useDocumentLayout';
 import { useLazyGetDocumentQuery } from '../../../../../services/documents';
@@ -39,10 +38,14 @@ import { DocumentActionButton } from '../../../components/DocumentActions';
 import { DocumentStatus } from '../../DocumentStatus';
 import { FormLayout } from '../../FormLayout';
 import { ComponentProvider } from '../ComponentContext';
+import { RelationModalProvider, useRelationModal } from './RelationModalContext';
 
+import type {
+  RelationModalAction as Action,
+  RelationModalState as State,
+} from './RelationModalContext';
 import type { RelationOpenMode } from '../../../../../../../shared/contracts/content-types';
 import type { ContentManagerPlugin, DocumentActionProps } from '../../../../../content-manager';
-import type { AnyData } from '../../../utils/data';
 
 export function getCollectionType(url: string) {
   const regex = new RegExp(`(${COLLECTION_TYPES}|${SINGLE_TYPES})`);
@@ -69,61 +72,6 @@ const getFullPageUrl = (currentDocumentMeta: DocumentMeta): string => {
 /* -------------------------------------------------------------------------------------------------
  * RelationModalRenderer
  * -----------------------------------------------------------------------------------------------*/
-
-interface State {
-  documentHistory: DocumentMeta[];
-  confirmDialogIntent:
-    | null // No dialog
-    | 'close' // Close the modal
-    | 'back' // Go back one document in the modal's history
-    | 'navigate' // Open the document in the edit view instead of in the modal
-    | DocumentMeta; // Open a specific document in the modal
-  isModalOpen: boolean;
-  hasUnsavedChanges: boolean;
-  fieldToConnect?: string;
-  fieldToConnectUID?: string;
-  getParentFormValues?: () => AnyData;
-}
-
-type Action =
-  | {
-      type: 'GO_TO_RELATION';
-      payload: {
-        document: DocumentMeta;
-        shouldBypassConfirmation: boolean;
-        fieldToConnect?: string;
-        fieldToConnectUID?: string;
-        getParentFormValues?: () => AnyData;
-      };
-    }
-  | {
-      type: 'GO_BACK';
-      payload: { shouldBypassConfirmation: boolean };
-    }
-  | {
-      type: 'GO_FULL_PAGE';
-    }
-  | {
-      type: 'GO_TO_CREATED_RELATION';
-      payload: {
-        document: DocumentMeta;
-        shouldBypassConfirmation: boolean;
-        fieldToConnect?: string;
-        fieldToConnectUID?: string;
-        getParentFormValues?: () => AnyData;
-      };
-    }
-  | {
-      type: 'CANCEL_CONFIRM_DIALOG';
-    }
-  | {
-      type: 'CLOSE_MODAL';
-      payload: { shouldBypassConfirmation: boolean };
-    }
-  | {
-      type: 'SET_HAS_UNSAVED_CHANGES';
-      payload: { hasUnsavedChanges: boolean };
-    };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -219,20 +167,6 @@ function reducer(state: State, action: Action): State {
       return state;
   }
 }
-
-interface RelationModalContextValue {
-  state: State;
-  dispatch: React.Dispatch<Action>;
-  rootDocumentMeta: DocumentMeta;
-  currentDocumentMeta: DocumentMeta;
-  currentDocument: ReturnType<UseDocument>;
-  onPreview?: () => void;
-  isCreating: boolean;
-  relationOpenMode: RelationOpenMode;
-}
-
-const [RelationModalProvider, useRelationModal] =
-  createContext<RelationModalContextValue>('RelationModal');
 
 function isRenderProp(
   children: RelationModalRendererProps['children']

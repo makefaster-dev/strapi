@@ -4,9 +4,7 @@ import {
   Page,
   useQueryParams,
   useRBAC,
-  createContext,
   Form as FormContext,
-  type FieldContentSourceMap,
   useNotification,
 } from '@strapi/admin/strapi-admin';
 import {
@@ -26,8 +24,8 @@ import { styled, useTheme } from 'styled-components';
 import { GetPreviewUrl } from '../../../../shared/contracts/preview';
 import { COLLECTION_TYPES } from '../../constants/collections';
 import { DocumentRBAC } from '../../features/DocumentRBAC';
-import { type UseDocument, useDocument } from '../../hooks/useDocument';
-import { type EditLayout, useDocumentLayout } from '../../hooks/useDocumentLayout';
+import { useDocument } from '../../hooks/useDocument';
+import { useDocumentLayout } from '../../hooks/useDocumentLayout';
 import { Blocker } from '../../pages/EditView/components/Blocker';
 import { FormLayout } from '../../pages/EditView/components/FormLayout';
 import { handleInvisibleAttributes } from '../../pages/EditView/utils/data';
@@ -35,11 +33,12 @@ import { buildValidParams } from '../../utils/api';
 import { createYupSchema } from '../../utils/validation';
 import { InputPopover } from '../components/InputPopover';
 import { PreviewHeader } from '../components/PreviewHeader';
+import { PreviewProvider, usePreviewContext, type PopoverField } from './PreviewContext';
 import { useGetPreviewUrlQuery } from '../services/preview';
 import { INTERNAL_EVENTS, PUBLIC_EVENTS } from '../utils/constants';
 import { getSendMessage } from '../utils/getSendMessage';
 
-import type { Schema, UID } from '@strapi/types';
+import type { UID } from '@strapi/types';
 
 /* -------------------------------------------------------------------------------------------------
  * Constants
@@ -70,31 +69,10 @@ const DEVICES = [
  * PreviewProvider
  * -----------------------------------------------------------------------------------------------*/
 
-interface PopoverField extends FieldContentSourceMap {
-  position: DOMRect;
-  attribute: Schema.Attribute.AnyAttribute;
-}
-
-interface PreviewContextValue {
-  url: string;
-  title: string;
-  document: NonNullable<ReturnType<UseDocument>['document']>;
-  meta: NonNullable<ReturnType<UseDocument>['meta']>;
-  schema: NonNullable<ReturnType<UseDocument>['schema']>;
-  components: NonNullable<ReturnType<UseDocument>['components']>;
-  layout: EditLayout;
-  onPreview: () => void;
-  iframeRef: React.RefObject<HTMLIFrameElement>;
-  popoverField: PopoverField | null;
-  setPopoverField: (value: PopoverField | null) => void;
-}
-
 type PreviewHighlightColors = {
   highlightHoverColor: string;
   highlightActiveColor: string;
 };
-
-const [PreviewProvider, usePreviewContext] = createContext<PreviewContextValue>('PreviewPage');
 
 const getPreviewScript = (() => {
   let previewScript = '';
