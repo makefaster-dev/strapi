@@ -50,8 +50,6 @@ const registerAdminPanelRoute = ({ strapi }: { strapi: Core.Strapi }) => {
     buildDir = resolve(__dirname, '../../build');
   }
 
-  let indexTemplate: string | undefined;
-
   const serveAdminMiddleware = async (ctx: Context, next: Next) => {
     await next();
 
@@ -63,11 +61,10 @@ const registerAdminPanelRoute = ({ strapi }: { strapi: Core.Strapi }) => {
       return;
     }
 
-    if (indexTemplate === undefined) {
-      indexTemplate = await fse.readFile(join(buildDir, 'index.html'), 'utf8');
-    }
-
-    const bootDataScript = await getBootData(strapi);
+    const [indexTemplate, bootDataScript] = await Promise.all([
+      fse.readFile(join(buildDir, 'index.html'), 'utf8'),
+      getBootData(strapi),
+    ]);
 
     applyAdminShellCacheHeaders((name, value) => {
       ctx.set(name, value);
