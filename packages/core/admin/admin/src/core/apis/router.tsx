@@ -9,9 +9,11 @@ import { createBrowserRouter, createMemoryRouter, RouteObject } from 'react-rout
 import { App } from '../../App';
 import { ErrorElement } from '../../components/ErrorElement';
 import { LanguageProvider } from '../../components/LanguageProvider';
+import { PrivateRoute } from '../../components/PrivateRoute';
 import { Theme } from '../../components/Theme';
 import { Permission } from '../../features/Auth';
 import { NotFoundPage } from '../../pages/NotFoundPage';
+import { getStoredToken } from '../../reducer';
 import { getImmutableRoutes } from '../../router';
 import {
   wrapRouteObjectLazyWithRetry,
@@ -19,6 +21,56 @@ import {
 } from '../../utils/retryDynamicImport';
 
 import type { StrapiApp } from '../../StrapiApp';
+
+type RouteLazyFunction = Extract<RouteObject['lazy'], (...args: never[]) => unknown>;
+
+/**
+ * Downloading a route module a signed-out visitor cannot render only delays
+ * the login screen, so the import is skipped while no auth token is stored.
+ * The router caches a route's lazy result forever, so the gate component keeps
+ * the render-time auth guard and defers the same import until the visitor is
+ * actually signed in (e.g. right after logging in, without a full reload).
+ */
+const createAuthGateComponent = (lazyFn: RouteLazyFunction): React.ComponentType => {
+  const LazyRouteComponent = React.lazy(async () => {
+    const routeModule = await lazyFn();
+
+    return { default: (routeModule.Component ?? (() => null)) as React.ComponentType };
+  });
+
+  const AuthGate = () => {
+    return (
+      <PrivateRoute>
+        <React.Suspense fallback={null}>
+          <LazyRouteComponent />
+        </React.Suspense>
+      </PrivateRoute>
+    );
+  };
+
+  return AuthGate;
+};
+
+const wrapAuthenticatedRouteLazy = (route: RouteObject): RouteObject => {
+  const wrapped: RouteObject = { ...route };
+
+  const originalLazy = route.lazy;
+  if (typeof originalLazy === 'function') {
+    wrapped.lazy = async () => {
+      if (getStoredToken() !== null) {
+        return originalLazy();
+      }
+
+      return { Component: createAuthGateComponent(originalLazy) };
+    };
+  }
+
+  if (Array.isArray(route.children)) {
+    wrapped.children = route.children.map(wrapAuthenticatedRouteLazy);
+  }
+
+  return wrapped;
+};
 
 type IRouter = ReturnType<typeof createBrowserRouter> | ReturnType<typeof createMemoryRouter>;
 
@@ -127,7 +179,7 @@ class Router {
         element: <App strapi={strapi} store={strapi.store!} />,
         children: [
           ...wrapRouteObjectsLazyWithRetry(getImmutableRoutes()),
-          wrapRouteObjectLazyWithRetry(authenticatedLayoutRoute),
+          wrapAuthenticatedRouteLazy(wrapRouteObjectLazyWithRetry(authenticatedLayoutRoute)),
         ],
       },
     ];
