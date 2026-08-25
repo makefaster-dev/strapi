@@ -2,16 +2,16 @@ import { Images } from '@strapi/icons';
 
 import pluginPkg from '../../package.json';
 
-import { MediaLibraryDialog } from './components/MediaLibraryDialog/MediaLibraryDialog';
-import { MediaLibraryInput } from './components/MediaLibraryInput/MediaLibraryInput';
+import { LazyMediaLibraryDialog } from './components/MediaLibraryDialog/LazyMediaLibraryDialog';
+import { LazyMediaLibraryInput } from './components/MediaLibraryInput/LazyMediaLibraryInput';
 import { PERMISSIONS } from './constants';
 import { UploadProgressDialog } from './future/components/UploadProgressDialog';
 import { uploadProgressReducer } from './future/store/uploadProgress';
 import { pluginId } from './pluginId';
 import { getTrad, prefixPluginTranslations } from './utils';
 
-import type { MediaLibraryDialogProps } from './components/MediaLibraryDialog/MediaLibraryDialog';
-import type { MediaLibraryInputProps } from './components/MediaLibraryInput/MediaLibraryInput';
+import type { MediaLibraryDialogProps } from './components/MediaLibraryDialog/LazyMediaLibraryDialog';
+import type { MediaLibraryInputProps } from './components/MediaLibraryInput/LazyMediaLibraryInput';
 import type { StrapiApp } from '@strapi/admin/strapi-admin';
 import type { Plugin } from '@strapi/types';
 
@@ -74,12 +74,12 @@ const admin: Plugin.Config.AdminInput = {
 
     app.addFields({
       type: 'media',
-      Component: MediaLibraryInput as React.FC<Partial<MediaLibraryInputProps>>,
+      Component: LazyMediaLibraryInput as React.FC<Partial<MediaLibraryInputProps>>,
     });
     app.addComponents([
       {
         name: 'media-library',
-        Component: MediaLibraryDialog as React.FC<Partial<MediaLibraryDialogProps>>,
+        Component: LazyMediaLibraryDialog as React.FC<Partial<MediaLibraryDialogProps>>,
       },
     ]);
 
